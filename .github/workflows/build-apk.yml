@@ -29,9 +29,8 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Restore app HTML
         run: |
-          cat app/src/main/assets/index.html.b64.part* | base64 --decode > app/src/main/assets/index.html
+          base64 --decode app/src/main/assets/index.html.gz.b64 | gzip --decompress > app/src/main/assets/index.html
           test -s app/src/main/assets/index.html
-          rm app/src/main/assets/index.html.b64.part*
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
