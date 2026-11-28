@@ -41,12 +41,19 @@ jobs:
         run: |
           base64 --decode app/src/main/assets/index.html.gz.b64 | gzip --decompress > app/src/main/assets/index.html
           test -s app/src/main/assets/index.html
-      - name: Upload restored HTML for inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: Karsaz-Restored-HTML
-          path: app/src/main/assets/index.html
-          retention-days: 1
+      - name: Apply Karsaz 1.4 upgrade
+        run: python3 tools/upgrade.py
+      - name: Validate upgraded app script
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
+          assert 'data-tab="accounts"' in s
+          assert 'function renderAccounts()' in s
+          assert 'lowStockList' in s
+          assert 'accounts:getAccounts()' in s
+          print('Karsaz 1.4 features verified in source')
+          PY
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
