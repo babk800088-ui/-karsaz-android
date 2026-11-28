@@ -23,11 +23,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Install Android platform
+      - name: Install Android command line tools and platform
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          set -e
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          if ! find "$ANDROID_HOME" -type f -name sdkmanager | grep -q .; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-cmdline-tools.zip
+            mkdir -p /tmp/android-cmdline-tools
+            unzip -q /tmp/android-cmdline-tools.zip -d /tmp/android-cmdline-tools
+            mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+            cp -R /tmp/android-cmdline-tools/cmdline-tools/. "$ANDROID_HOME/cmdline-tools/latest/"
+          fi
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Restore app HTML
         run: |
           base64 --decode app/src/main/assets/index.html.gz.b64 | gzip --decompress > app/src/main/assets/index.html
