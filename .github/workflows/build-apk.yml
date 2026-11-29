@@ -52,7 +52,9 @@ jobs:
           assert 'function renderAccounts()' in s
           assert 'lowStockList' in s
           assert 'accounts:getAccounts()' in s
-          print('Karsaz 1.5 features verified in source')
+          assert 'grid-template-columns:repeat(2,minmax(0,1fr))' in s
+          assert 'نسخه ۱.۶' in s
+          print('Karsaz 1.6 features verified in source')
           PY
       - name: Pack updated app HTML
         run: |
