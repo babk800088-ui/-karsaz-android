@@ -10,6 +10,7 @@ import android.webkit.ValueCallback;
 import android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.provider.Settings;
 import android.util.Base64;
 import android.widget.Toast;
 import android.print.PrintAttributes;
@@ -48,6 +49,10 @@ public class MainActivity extends Activity {
     }
 
     private class AppBridge {
+        @JavascriptInterface public String getDeviceId() {
+            String id = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            return id == null ? "" : id;
+        }
         @JavascriptInterface public void saveFile(String name, String mime, String base64) {
             runOnUiThread(() -> {
                 try {
