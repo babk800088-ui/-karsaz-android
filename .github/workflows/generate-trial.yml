@@ -1,0 +1,29 @@
+name: Generate Karsaz 7-Day Trial Code
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate one-time 7-day trial code
+        env:
+          ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+          WORKER_URL: https://karsaz-license-api.babak800088.workers.dev
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_SECRET" || { echo "Missing ADMIN_SECRET repository secret"; exit 1; }
+          RESPONSE="$(curl --fail-with-body --silent --show-error -X POST "$WORKER_URL/admin/trials" \
+            -H "Authorization: Bearer $ADMIN_SECRET" \
+            -H "Content-Type: application/json" -d '{}')"
+          echo "$RESPONSE" | node -e '
+            let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+              const r=JSON.parse(s);
+              if(!r.ok || !r.trialKey) { console.error("Code generation failed:",r); process.exit(1); }
+              console.log("7-DAY TRIAL CODE: "+r.trialKey);
+              console.log("Validity: "+r.trialDays+" days; single-use; first device only.");
+            });'
