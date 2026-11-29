@@ -93,6 +93,11 @@ jobs:
           name: Karsaz-Source-Inspection
           path: app/src/main/assets/index.html
           retention-days: 1
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: karsaz-debug-signing-v1
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
