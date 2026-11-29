@@ -19,7 +19,7 @@ css="""
 markup="""
 <div id="karsazLicenseGate"><div class="license-card">
 <h2>فعال‌سازی کارساز</h2><p id="karsazLicenseMessage">در حال بررسی مجوز این دستگاه...</p>
-<p id="karsazLicenseExpiry"></p><input id="karsazLicenseKey" type="text" autocomplete="off" placeholder="کد فعال‌سازی" aria-label="کد فعال‌سازی" hidden>
+<p id="karsazLicenseExpiry"></p><input id="karsazLicenseKey" type="text" autocomplete="off" placeholder="کد آزمایشی یا خرید" aria-label="کد فعال‌سازی" hidden>
 <button id="karsazActivateButton" hidden>فعال‌سازی</button><button id="karsazRetryButton" class="secondary" hidden>تلاش دوباره</button>
 <p id="karsazLicenseError" class="license-error" role="alert"></p></div></div>
 """
@@ -35,9 +35,9 @@ script=r"""
  async function request(path,body){const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{method:'GET'};const r=await fetch(API+path,o),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'request_failed');return d}
  async function check(){error.textContent='';retry.hidden=true;key.hidden=true;activate.hidden=true;if(!API){msg.textContent='سامانه فعال‌سازی هنوز به سرور متصل نشده است.';showError('این نسخه برای عرضه آماده نیست؛ نشانی سرور باید در تنظیمات ساخت ثبت شود.');return}
  const id=device();if(!id){msg.textContent='شناسه امن دستگاه در دسترس نیست.';showError('این برنامه باید در نسخه اندروید اجرا شود.');return}
- msg.textContent='در حال بررسی مجوز...';try{const d=await request('/v1/status?deviceId='+encodeURIComponent(id));if(d.status==='trial'||d.status==='active'){unlock(d);return}msg.textContent='مهلت آزمایشی این دستگاه به پایان رسیده است. کد فعال‌سازی را وارد کنید.';key.hidden=false;activate.hidden=false;expiry.textContent='پایان مهلت: '+fmt(d.expiresAt)}
+ msg.textContent='در حال بررسی مجوز...';try{const d=await request('/v1/status?deviceId='+encodeURIComponent(id));if(d.status==='trial'||d.status==='active'){unlock(d);return}msg.textContent=d.status==='expired'?'مهلت آزمایشی این دستگاه به پایان رسیده است. کد خرید را وارد کنید.':'برای شروع آزمایش ۷ روزه، کد آزمایشی اختصاصی را وارد کنید.';key.hidden=false;activate.hidden=false;expiry.textContent=d.expiresAt?'پایان مهلت: '+fmt(d.expiresAt):''}
  catch(e){showError(e.message==='Failed to fetch'?'برای بررسی مجوز، اتصال اینترنت لازم است.':'بررسی مجوز انجام نشد: '+e.message)}}
- activate.addEventListener('click',async()=>{const licenseKey=key.value.trim();if(!licenseKey){showError('کد فعال‌سازی را وارد کنید.');return}activate.disabled=true;error.textContent='';try{const d=await request('/v1/activate',{deviceId:device(),licenseKey});if(d.status==='active')unlock(d)}catch(e){showError(e.message==='device_limit'?'این مجوز روی تعداد دستگاه مجاز فعال شده است.':'کد نامعتبر است یا اعتبار آن پایان یافته.')}finally{activate.disabled=false}});
+ activate.addEventListener('click',async()=>{const licenseKey=key.value.trim();if(!licenseKey){showError('کد فعال‌سازی را وارد کنید.');return}activate.disabled=true;error.textContent='';try{const d=await request('/v1/activate',{deviceId:device(),licenseKey});if(d.status==='active')unlock(d)}catch(e){showError(e.message==='device_limit'?'این مجوز روی تعداد دستگاه مجاز فعال شده است.':e.message==='trial_already_used'?'مهلت آزمایشی قبلاً روی این دستگاه استفاده شده است.':'کد نامعتبر است، قبلاً استفاده شده یا اعتبار آن پایان یافته.')}finally{activate.disabled=false}});
  retry.addEventListener('click',check);check();
 })();
 </script>
