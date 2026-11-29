@@ -3,6 +3,8 @@ import os
 p=Path("app/src/main/assets/index.html")
 s=p.read_text(encoding="utf-8")
 api=os.environ.get("KARSAZ_LICENSE_API_URL","").strip().rstrip("/")
+if api and not api.startswith(("https://","http://")):
+    api="https://"+api
 css="""
 <style id="karsaz-license-style">
 #karsazLicenseGate{position:fixed;inset:0;z-index:2147483000;background:#0b1220;color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:22px;font-family:inherit}
