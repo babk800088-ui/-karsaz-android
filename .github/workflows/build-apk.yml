@@ -45,6 +45,8 @@ jobs:
         run: python3 tools/upgrade.py
       - name: Apply Karsaz 2.0 integrated features
         run: python3 tools/upgrade_v2.py
+      - name: Apply Karsaz 3.0 sales and profit reports
+        run: python3 tools/upgrade_v3.py
       - name: Validate upgraded app script
         run: |
           python3 - <<'PY'
