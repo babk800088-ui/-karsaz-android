@@ -93,7 +93,8 @@ public class MainActivity extends Activity {
                 }
                 return response.toString();
             } catch (Exception e) {
-                return "{\"ok\":false,\"error\":\"network_error\"}";
+                String detail = e.getClass().getSimpleName();
+                return "{\"ok\":false,\"error\":\"network_error\",\"detail\":\"" + detail + "\"}";
             } finally {
                 if (connection != null) connection.disconnect();
             }
