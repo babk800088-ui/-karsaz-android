@@ -60,6 +60,7 @@ jobs:
           assert 'نسخه ۳.۰' in s
           assert 'profitReports' in s
           assert 'reportProfitTotal' in s
+          assert 'reportNetProfit' in s
           assert 'exportSalesReport' in s
           assert 'function renderProfitReports()' in s
           assert 'salePaymentType' in s and 'paymentType=mode' in s
@@ -79,6 +80,7 @@ jobs:
           grep -q 'addPayment' /tmp/karsaz-verify.html
           grep -q 'profitReports' /tmp/karsaz-verify.html
           grep -q 'exportSalesReport' /tmp/karsaz-verify.html
+          grep -q 'reportNetProfit' /tmp/karsaz-verify.html
       - name: Upload restored app source for inspection
         uses: actions/upload-artifact@v4
         with:
