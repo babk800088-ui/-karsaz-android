@@ -43,6 +43,8 @@ jobs:
           test -s app/src/main/assets/index.html
       - name: Apply Karsaz 1.4 upgrade
         run: python3 tools/upgrade.py
+      - name: Apply Karsaz 2.0 integrated features
+        run: python3 tools/upgrade_v2.py
       - name: Validate upgraded app script
         run: |
           python3 - <<'PY'
@@ -53,8 +55,11 @@ jobs:
           assert 'lowStockList' in s
           assert 'accounts:getAccounts()' in s
           assert 'grid-template-columns:repeat(2,minmax(0,1fr))' in s
-          assert 'نسخه ۱.۶' in s
-          print('Karsaz 1.6 features verified in source')
+          assert 'نسخه ۲.۰' in s
+          assert 'salePaymentType' in s and 'paymentType=mode' in s
+          assert 'addPayment' in s and 'balanceFor(name)' in s
+          assert 'reportStockValue' in s
+          print('Karsaz 2.0 integrated features verified in source')
           PY
       - name: Pack updated app HTML
         run: |
@@ -64,6 +69,8 @@ jobs:
           cmp app/src/main/assets/index.html /tmp/karsaz-verify.html
           grep -q 'data-tab="accounts"' /tmp/karsaz-verify.html
           grep -q 'function renderAccounts()' /tmp/karsaz-verify.html
+          grep -q 'salePaymentType' /tmp/karsaz-verify.html
+          grep -q 'addPayment' /tmp/karsaz-verify.html
       - name: Upload restored app source for inspection
         uses: actions/upload-artifact@v4
         with:
