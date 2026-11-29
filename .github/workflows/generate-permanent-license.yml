@@ -1,0 +1,32 @@
+name: Generate Karsaz Permanent License
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate one-device permanent license
+        env:
+          ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+          WORKER_URL: https://karsaz-license-api.babak800088.workers.dev
+        run: |
+          set -euo pipefail
+          test -n "$ADMIN_SECRET" || { echo "Missing ADMIN_SECRET repository secret"; exit 1; }
+          RESPONSE="$(curl --fail-with-body --silent --show-error -X POST "$WORKER_URL/admin/licenses" \
+            -H "Authorization: Bearer $ADMIN_SECRET" \
+            -H "Content-Type: application/json" -d '{"maxDevices":1}')"
+          echo "$RESPONSE" | node -e '
+            let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+              const r=JSON.parse(s);
+              if(!r.ok || !r.licenseKey || r.expiresAt !== null) {
+                console.error("Permanent license generation failed:",r);
+                process.exit(1);
+              }
+              console.log("PERMANENT LICENSE CODE: "+r.licenseKey);
+              console.log("Validity: no expiration; one device; single license.");
+            });'
