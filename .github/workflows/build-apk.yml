@@ -47,6 +47,10 @@ jobs:
         run: python3 tools/upgrade_v2.py
       - name: Apply Karsaz 3.0 sales and profit reports
         run: python3 tools/upgrade_v3.py
+      - name: Apply Karsaz license gate
+        env:
+          KARSAZ_LICENSE_API_URL: ${{ secrets.KARSAZ_LICENSE_API_URL }}
+        run: python3 tools/upgrade_security.py
       - name: Validate upgraded app script
         run: |
           python3 - <<'PY'
