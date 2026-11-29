@@ -24,5 +24,5 @@ s=s.replace("if(t==='ops')renderOps()}","if(t==='ops')renderOps();if(t==='accoun
 needle="const products=getSaved(),sel=$('saleProduct'),keep=sel.value;sel.replaceChildren();"
 repl="const products=getSaved(),sel=$('saleProduct'),keep=sel.value;sel.replaceChildren();const low=$('lowStockList');if(low){low.replaceChildren();const scarce=products.filter(p=>Number(p.stock||0)<=2);if(!scarce.length){const e=document.createElement('div');e.className='empty';e.textContent='موجودی کم ثبت نشده است.';low.append(e)}else scarce.forEach(p=>{const e=document.createElement('div');e.className='item';const t=document.createElement('b');t.textContent=(p.name||'محصول')+' · فقط '+fmt(Number(p.stock||0))+' عدد';e.append(t);low.append(e)})}"
 s=s.replace(needle,repl)
-s=s.replace('<span class="pill">نسخه ۱.۲</span>','<span class="pill">نسخه ۱.۴</span>')
+s=s.replace('<span class="pill">نسخه ۱.۲</span>','<span class="pill">نسخه ۱.۵</span>')
 p.write_text(s,encoding='utf-8')
