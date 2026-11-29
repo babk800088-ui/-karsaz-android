@@ -4,10 +4,10 @@ android {
     namespace 'ir.karsaz.app'
     compileSdk 35
     defaultConfig {
-        applicationId 'ir.karsaz.app.v12'
+        applicationId 'ir.karsaz.app.v14'
         minSdk 23
         targetSdk 35
-        versionCode 3
+        versionCode 1
         versionName '1.4'
     }
 }
