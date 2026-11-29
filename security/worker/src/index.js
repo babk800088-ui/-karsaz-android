@@ -29,8 +29,9 @@ async function activate(request,env){
  const previous=await env.DB.prepare("SELECT expires_at FROM trials WHERE device_id=?").bind(deviceId).first();
  if(previous)return reply({ok:false,error:"trial_already_used"},403);
  const end=now+TRIAL_DAYS*DAY;
+ const claimed=await env.DB.prepare("UPDATE trial_keys SET used_at=?,device_id=? WHERE id=? AND used_at IS NULL").bind(now,deviceId,trialKey.id).run();
+ if((claimed.meta?.changes||0)!==1)return reply({ok:false,error:"invalid_or_used_key"},403);
  await env.DB.prepare("INSERT INTO trials(device_id,started_at,expires_at,last_seen) VALUES(?,?,?,?)").bind(deviceId,now,end,now).run();
- await env.DB.prepare("UPDATE trial_keys SET used_at=?,device_id=? WHERE id=? AND used_at IS NULL").bind(now,deviceId,trialKey.id).run();
  return reply({ok:true,status:"trial",expiresAt:end,serverTime:now,trialDays:TRIAL_DAYS})
 }
 async function admin(request,env,url){
