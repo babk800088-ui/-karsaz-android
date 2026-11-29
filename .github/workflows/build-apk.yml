@@ -64,6 +64,12 @@ jobs:
           cmp app/src/main/assets/index.html /tmp/karsaz-verify.html
           grep -q 'data-tab="accounts"' /tmp/karsaz-verify.html
           grep -q 'function renderAccounts()' /tmp/karsaz-verify.html
+      - name: Upload restored app source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: Karsaz-Source-Inspection
+          path: app/src/main/assets/index.html
+          retention-days: 1
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
