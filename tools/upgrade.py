@@ -26,3 +26,8 @@ repl="const products=getSaved(),sel=$('saleProduct'),keep=sel.value;sel.replaceC
 s=s.replace(needle,repl)
 s=s.replace('<span class="pill">نسخه ۱.۲</span>','<span class="pill">نسخه ۱.۵</span>')
 p.write_text(s,encoding='utf-8')
+
+# Keep every navigation tab visible on narrow Android screens.
+mobile_nav = '@media(max-width:720px){.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.tab{white-space:normal;min-height:44px}}'
+if 'grid-template-columns:repeat(2,minmax(0,1fr))' not in s:
+    s=s.replace('</style>', mobile_nav + '\\n</style>')
