@@ -52,8 +52,16 @@ jobs:
           assert 'function renderAccounts()' in s
           assert 'lowStockList' in s
           assert 'accounts:getAccounts()' in s
-          print('Karsaz 1.4 features verified in source')
+          print('Karsaz 1.5 features verified in source')
           PY
+      - name: Pack updated app HTML
+        run: |
+          set -e
+          gzip -n -c app/src/main/assets/index.html | base64 -w 0 > app/src/main/assets/index.html.gz.b64
+          base64 --decode app/src/main/assets/index.html.gz.b64 | gzip --decompress > /tmp/karsaz-verify.html
+          cmp app/src/main/assets/index.html /tmp/karsaz-verify.html
+          grep -q 'data-tab="accounts"' /tmp/karsaz-verify.html
+          grep -q 'function renderAccounts()' /tmp/karsaz-verify.html
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
