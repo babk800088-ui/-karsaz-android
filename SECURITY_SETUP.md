@@ -39,3 +39,13 @@ curl -X POST "https://YOUR-WORKER.workers.dev/admin/licenses" -H "Authorization:
 - Android ID شناسه دستگاه است، نه اثبات هویت صاحب دستگاه؛ روی دستگاه روت‌شده یا APK دستکاری‌شده امکان دورزدن وجود دارد.
 - محدودسازی نرخ درخواست و پنل مدیریتی گرافیکی هنوز اضافه نشده‌اند.
 - پیش از نصب روی گوشی دارای اطلاعات واقعی، از اطلاعات کارساز پشتیبان بگیر.
+
+## استقرار ساده‌تر از داخل GitHub (بدون اجرای فرمان روی گوشی)
+در تنظیمات مخزن GitHub به Settings > Secrets and variables > Actions برو و این سه Repository secret را بساز:
+- `CLOUDFLARE_API_TOKEN`: توکن API کلادفلر با دسترسی‌های Workers Scripts: Edit و D1: Edit برای همان حساب.
+- `CLOUDFLARE_ACCOUNT_ID`: شناسه حساب Cloudflare.
+- `ADMIN_SECRET`: یک رمز مدیریتی طولانی و تصادفی که فقط نزد مدیر بماند.
+
+سپس از تب Actions، گردش‌کار **Deploy Karsaz License Server** را انتخاب و Run workflow را بزن. این گردش‌کار دیتابیس D1 را می‌سازد یا دیتابیس موجود را دوباره استفاده می‌کند، جدول‌ها را اعمال می‌کند و Worker را منتشر می‌کند. پس از موفقیت، نشانی Worker در خروجی مرحله Deploy نمایش داده می‌شود. آن نشانی را به‌عنوان Repository secret با نام `KARSAZ_LICENSE_API_URL` ثبت کن؛ سپس گردش‌کار **Build Karsaz APK** را از Actions اجرا کن تا APK به نشانی واقعی سرور متصل شود.
+
+توکن Cloudflare و ADMIN_SECRET را در چت، کد برنامه یا فایل عمومی قرار نده. اگر حساب Cloudflare هنوز workers.dev را فعال نکرده باشد، ابتدا باید آن را در داشبورد Cloudflare فعال کنی.
