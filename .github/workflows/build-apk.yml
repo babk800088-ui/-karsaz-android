@@ -3,6 +3,8 @@ name: Build Karsaz APK
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,10 @@ jobs:
         run: python3 tools/upgrade_v2.py
       - name: Apply Karsaz 3.0 sales and profit reports
         run: python3 tools/upgrade_v3.py
+      - name: Apply Karsaz license gate
+        env:
+          KARSAZ_LICENSE_API_URL: ${{ secrets.KARSAZ_LICENSE_API_URL }}
+        run: python3 tools/upgrade_security.py
       - name: Validate upgraded app script
         run: |
           python3 - <<'PY'
@@ -87,6 +93,11 @@ jobs:
           name: Karsaz-Source-Inspection
           path: app/src/main/assets/index.html
           retention-days: 1
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: karsaz-debug-signing-v1
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK

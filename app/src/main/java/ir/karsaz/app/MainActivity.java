@@ -10,11 +10,18 @@ import android.webkit.ValueCallback;
 import android.webkit.JavascriptInterface;
 import android.content.Intent;
 import android.net.Uri;
+import android.provider.Settings;
 import android.util.Base64;
 import android.widget.Toast;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -48,6 +55,50 @@ public class MainActivity extends Activity {
     }
 
     private class AppBridge {
+        @JavascriptInterface public String getDeviceId() {
+            String id = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            return id == null ? "" : id;
+        }
+
+        @JavascriptInterface public String requestLicense(String baseUrl, String path, String body) {
+            HttpURLConnection connection = null;
+            try {
+                URL base = new URL(baseUrl);
+                if (!"https".equalsIgnoreCase(base.getProtocol()) ||
+                    !"karsaz-license-api.babak800088.workers.dev".equalsIgnoreCase(base.getHost()) ||
+                    path == null || !path.startsWith("/") || path.startsWith("//")) {
+                    return "{\"ok\":false,\"error\":\"invalid_request\"}";
+                }
+                URL target = new URL(baseUrl.replaceAll("/+$", "") + path);
+                connection = (HttpURLConnection) target.openConnection();
+                connection.setRequestMethod(body == null || body.isEmpty() ? "GET" : "POST");
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(12000);
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Accept", "application/json");
+                if (body != null && !body.isEmpty()) {
+                    connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    try (OutputStream out = connection.getOutputStream()) {
+                        out.write(body.getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 400 ? connection.getInputStream() : connection.getErrorStream();
+                if (stream == null) return "{\"ok\":false,\"error\":\"http_" + status + "\"}";
+                StringBuilder response = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) response.append(line);
+                }
+                return response.toString();
+            } catch (Exception e) {
+                String detail = e.getClass().getSimpleName();
+                return "{\"ok\":false,\"error\":\"network_error\",\"detail\":\"" + detail + "\"}";
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }
         @JavascriptInterface public void saveFile(String name, String mime, String base64) {
             runOnUiThread(() -> {
                 try {
