@@ -86,6 +86,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle --no-daemon bundleRelease
 
+      - name: Set up Java 11 for Bazaar Bundle Signer
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
       - name: Generate Bazaar BIN with official Bundle Signer
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -93,9 +99,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -e
-          curl -fL https://github.com/cafebazaar/bundle-signer/releases/download/v0.1.14/bundlesigner-0.1.14.jar -o "$RUNNER_TEMP/bundlesigner.jar"
+          curl -fL https://github.com/cafebazaar/bundle-signer/releases/download/v0.1.14/bundlesigner-0.1.14.jar -o "$RUNNER_TEMP/bundlesigner-0.1.14.jar"
           mkdir -p app/build/outputs/bundle/bazaar
-          java -jar "$RUNNER_TEMP/bundlesigner.jar" genbin -v \
+          java -jar "$RUNNER_TEMP/bundlesigner-0.1.14.jar" genbin -v \
             --bundle app/build/outputs/bundle/release/app-release.aab \
             --bin app/build/outputs/bundle/bazaar/ \
             --v2-signing-enabled true \
