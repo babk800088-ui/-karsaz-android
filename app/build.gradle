@@ -3,11 +3,28 @@ plugins { id 'com.android.application' }
 android {
     namespace 'ir.karsaz.app'
     compileSdk 35
+
     defaultConfig {
         applicationId 'ir.karsaz.app.v30'
         minSdk 23
         targetSdk 35
-        versionCode 5
-        versionName '3.0'
+        versionCode 10
+        versionName '3.0.1'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_PATH') ?: 'release-keystore.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEY_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
     }
 }
