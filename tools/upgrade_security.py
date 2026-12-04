@@ -16,6 +16,8 @@ css="""
 #karsazLicenseGate button.secondary{background:#334155}
 #karsazLicenseGate .license-error{color:#fca5a5;min-height:24px}
 #karsazLicenseGate[hidden]{display:none}
+#karsazTrialNotice{position:fixed;top:0;left:0;right:0;z-index:2147482000;background:#fff7d6;color:#713f12;border-bottom:1px solid #facc15;padding:10px 14px;text-align:center;font-size:14px;font-weight:700;line-height:1.7;box-shadow:0 2px 8px #0002}
+#karsazTrialNotice[hidden]{display:none}
 </style>
 """
 markup="""
@@ -24,16 +26,18 @@ markup="""
 <p id="karsazLicenseExpiry"></p><input id="karsazLicenseKey" type="text" autocomplete="off" placeholder="کد آزمایشی یا خرید" aria-label="کد فعال‌سازی" hidden>
 <button id="karsazActivateButton" hidden>فعال‌سازی</button><button id="karsazRetryButton" class="secondary" hidden>تلاش دوباره</button>
 <p id="karsazLicenseError" class="license-error" role="alert"></p></div></div>
+<div id="karsazTrialNotice" hidden role="status" aria-live="polite"></div>
 """
 script=r"""
 <script id="karsaz-license-client">
 (()=>{
  const API=__API__;
+ const notice=document.getElementById('karsazTrialNotice');
  const gate=document.getElementById('karsazLicenseGate'),msg=document.getElementById('karsazLicenseMessage'),expiry=document.getElementById('karsazLicenseExpiry'),key=document.getElementById('karsazLicenseKey'),activate=document.getElementById('karsazActivateButton'),retry=document.getElementById('karsazRetryButton'),error=document.getElementById('karsazLicenseError');
  const device=()=>window.AndroidBridge&&AndroidBridge.getDeviceId?AndroidBridge.getDeviceId():'';
  const fmt=t=>{try{return new Date(t).toLocaleDateString('fa-IR')}catch(e){return ''}};
  function showError(t){error.textContent=t||'ارتباط با سامانه فعال‌سازی برقرار نشد.';retry.hidden=false}
- function unlock(d){msg.textContent=d.status==='trial'?'نسخه آزمایشی کارساز فعال است.':'کارساز با موفقیت فعال شد.';expiry.textContent=d.expiresAt?'اعتبار تا: '+fmt(d.expiresAt):'مجوز دائمی';setTimeout(()=>{gate.hidden=true},700)}
+ function unlock(d){msg.textContent=d.status==='trial'?'نسخه آزمایشی کارساز فعال است.':'کارساز با موفقیت فعال شد.';expiry.textContent=d.expiresAt?'اعتبار تا: '+fmt(d.expiresAt):'مجوز دائمی';if(d.status==='trial'&&d.expiresAt){const left=Math.max(0,Math.ceil((new Date(d.expiresAt).getTime()-Date.now())/86400000));notice.textContent='نسخه آزمایشی کارساز | '+(left>0?left+' روز باقی مانده':'کمتر از یک روز باقی مانده')+' | پایان مهلت: '+fmt(d.expiresAt);notice.hidden=false}else{notice.hidden=true}setTimeout(()=>{gate.hidden=true},700)}
  async function request(path,body){let d;if(window.AndroidBridge&&AndroidBridge.requestLicense){const raw=AndroidBridge.requestLicense(API,path,body?JSON.stringify(body):'');try{d=JSON.parse(raw)}catch(e){throw new Error('invalid_server_response')}}else{const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{method:'GET'};const r=await fetch(API+path,o);d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'request_failed')}if(!d.ok)throw new Error((d.error||'request_failed')+(d.detail?':'+d.detail:''));return d}
  async function check(){error.textContent='';retry.hidden=true;key.hidden=true;activate.hidden=true;if(!API){msg.textContent='سامانه فعال‌سازی هنوز به سرور متصل نشده است.';showError('این نسخه برای عرضه آماده نیست؛ نشانی سرور باید در تنظیمات ساخت ثبت شود.');return}
  const id=device();if(!id){msg.textContent='شناسه امن دستگاه در دسترس نیست.';showError('این برنامه باید در نسخه اندروید اجرا شود.');return}
