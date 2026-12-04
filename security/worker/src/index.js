@@ -8,8 +8,12 @@ async function status(request,env){
  const id=new URL(request.url).searchParams.get("deviceId");if(!validDevice(id))return reply({ok:false,error:"invalid_device"},400);
  const now=Date.now(),a=await env.DB.prepare("SELECT l.id,l.status,l.expires_at FROM activations a JOIN licenses l ON l.id=a.license_id WHERE a.device_id=? AND l.status='active' LIMIT 1").bind(id).first();
  if(a&&(!a.expires_at||a.expires_at>now)){await env.DB.prepare("UPDATE activations SET last_seen=? WHERE device_id=?").bind(now,id).run();return reply({ok:true,status:"active",expiresAt:a.expires_at||null,serverTime:now})}
- const t=await env.DB.prepare("SELECT started_at,expires_at FROM trials WHERE device_id=?").bind(id).first();
- if(!t)return reply({ok:true,status:"trial_required",serverTime:now})
+ let t=await env.DB.prepare("SELECT started_at,expires_at FROM trials WHERE device_id=?").bind(id).first();
+ if(!t){
+  const end=now+TRIAL_DAYS*DAY;
+  await env.DB.prepare("INSERT INTO trials(device_id,started_at,expires_at,last_seen) VALUES(?,?,?,?) ON CONFLICT(device_id) DO NOTHING").bind(id,now,end,now).run();
+  t=await env.DB.prepare("SELECT started_at,expires_at FROM trials WHERE device_id=?").bind(id).first();
+ }
  await env.DB.prepare("UPDATE trials SET last_seen=? WHERE device_id=?").bind(now,id).run();
  return t.expires_at>now?reply({ok:true,status:"trial",expiresAt:t.expires_at,serverTime:now,trialDays:TRIAL_DAYS}):reply({ok:true,status:"expired",expiresAt:t.expires_at,serverTime:now})
 }
