@@ -86,10 +86,32 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle --no-daemon bundleRelease
 
-      - name: Upload signed AAB
+      - name: Generate Bazaar BIN with official Bundle Signer
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -e
+          curl -fL https://github.com/cafebazaar/bundle-signer/releases/download/v0.1.14/bundlesigner-0.1.14.jar -o "$RUNNER_TEMP/bundlesigner.jar"
+          mkdir -p app/build/outputs/bundle/bazaar
+          java -jar "$RUNNER_TEMP/bundlesigner.jar" genbin -v \
+            --bundle app/build/outputs/bundle/release/app-release.aab \
+            --bin app/build/outputs/bundle/bazaar/ \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --key-pass "env:KEY_PASSWORD"
+          test -n "$(find app/build/outputs/bundle/bazaar -maxdepth 1 -type f -name '*.bin' -print -quit)"
+
+      - name: Upload Bazaar release files
         uses: actions/upload-artifact@v4
         with:
-          name: Karsaz-Release-AAB
-          path: app/build/outputs/bundle/release/app-release.aab
+          name: Karsaz-Bazaar-Release
+          path: |
+            app/build/outputs/bundle/release/app-release.aab
+            app/build/outputs/bundle/bazaar/*.bin
           if-no-files-found: error
           retention-days: 14
