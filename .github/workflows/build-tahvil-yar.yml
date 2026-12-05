@@ -28,6 +28,17 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Validate embedded app JavaScript
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
+          match = re.search(r'<script>([\s\S]*?)</script>', source)
+          assert match, 'JavaScript block not found'
+          Path('/tmp/tahvilyar.js').write_text(match.group(1), encoding='utf-8')
+          PY
+          node --check /tmp/tahvilyar.js
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
