@@ -40,7 +40,7 @@ jobs:
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' }}
         working-directory: faraaz-saye
         env:
-          RELEASE_STORE_FILE: app/release-keystore.jks
+          RELEASE_STORE_FILE: release-keystore.jks
         run: gradle assembleRelease bundleRelease
       - name: Upload signed release files
         if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' }}
