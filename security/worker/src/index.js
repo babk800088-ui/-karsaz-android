@@ -1,3 +1,4 @@
+import { bazaarRoute } from "./bazaar.js";
 const DAY=86400000,TRIAL_DAYS=7;
 const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
 function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
@@ -91,6 +92,6 @@ async function admin(request,env,url){
  const m=url.pathname.match(/^\/admin\/licenses\/(\d+)\/revoke$/);if(request.method==="POST"&&m){await env.DB.prepare("UPDATE licenses SET status='revoked' WHERE id=?").bind(Number(m[1])).run();return reply({ok:true,status:"revoked"})}
  return reply({ok:false,error:"not_found"},404)
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});try{if(request.method==="GET"&&u.pathname==="/v1/bazaar/connect")return await bazaarConnect(env);
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});try{const bazaarResponse=await bazaarRoute(request,env,u);if(bazaarResponse)return bazaarResponse;if(request.method==="GET"&&u.pathname==="/v1/bazaar/connect")return await bazaarConnect(env);
 if(request.method==="GET"&&u.pathname==="/v1/bazaar/oauth/callback")return await bazaarCallback(request,env,u);
 if(request.method==="GET"&&u.pathname==="/v1/status")return await status(request,env);if(request.method==="POST"&&u.pathname==="/v1/activate")return await activate(request,env);if(u.pathname.startsWith("/admin/"))return await admin(request,env,u);return reply({ok:false,error:"not_found"},404)}catch(e){return reply({ok:false,error:"server_error"},500)}}};
