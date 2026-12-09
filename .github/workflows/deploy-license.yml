@@ -2,8 +2,6 @@ name: Deploy Karsaz License Server
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ integrate-karsaz-license ]
 
 permissions:
   contents: read
