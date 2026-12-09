@@ -1,6 +1,6 @@
 package ir.karsaz.app;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.os.Bundle;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -23,17 +23,26 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-public class MainActivity extends Activity {
+public class MainActivity extends ComponentActivity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int CREATE_FILE_REQUEST = 1002;
     private byte[] pendingFileBytes;
+    private BazaarBilling bazaarBilling;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         webView = new WebView(this);
         setContentView(webView);
+        bazaarBilling = new BazaarBilling(this, new BazaarBilling.Listener() {
+            @Override public void onMessage(String message) {
+                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+            @Override public void onEntitlement(boolean active, String subscriptionId, long expiresAt) {
+                if (active) webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('karsaz-subscription-status',{detail:{active:true,product:'" + subscriptionId + "',expiresAt:" + expiresAt + "}}));", null);
+            }
+        });
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -41,7 +50,12 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setSupportZoom(false);
         webView.addJavascriptInterface(new AppBridge(), "AndroidBridge");
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                installSubscriptionPanel();
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
@@ -55,6 +69,12 @@ public class MainActivity extends Activity {
     }
 
     private class AppBridge {
+        @JavascriptInterface public void subscribe(String productId) {
+            if (bazaarBilling != null) bazaarBilling.subscribe(productId);
+        }
+        @JavascriptInterface public void restoreSubscriptions() {
+            if (bazaarBilling != null) bazaarBilling.restoreSubscriptions();
+        }
         @JavascriptInterface public String getDeviceId() {
             String id = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
             return id == null ? "" : id;
@@ -125,6 +145,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void installSubscriptionPanel() {
+        String script = "(function(){if(document.getElementById('karsaz-subscription-launcher'))return;var b=document.createElement('button');b.id='karsaz-subscription-launcher';b.textContent='خرید / تمدید اشتراک';b.style.cssText='position:fixed;z-index:2147483646;bottom:12px;left:12px;border:0;border-radius:24px;padding:12px 18px;background:#1769aa;color:#fff;font:bold 14px sans-serif;box-shadow:0 3px 12px #0005';var p=document.createElement('div');p.id='karsaz-subscription-panel';p.style.cssText='display:none;position:fixed;z-index:2147483647;inset:0;background:#0008;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:sans-serif';p.innerHTML='<div style=\"background:white;color:#222;border-radius:16px;padding:20px;width:min(340px,100%);box-shadow:0 8px 32px #0005\"><h3 style=\"margin:0 0 8px\">اشتراک کارساز</h3><p style=\"font-size:13px;color:#555\">برای استفاده بدون محدودیت، یکی از اشتراک‌ها را انتخاب کن.</p><button id=\"karsaz-month\" style=\"width:100%;padding:13px;margin:6px 0;border:0;border-radius:10px;background:#1769aa;color:white;font-size:15px\">اشتراک ماهانه — ۹۹ هزار تومان</button><button id=\"karsaz-year\" style=\"width:100%;padding:13px;margin:6px 0;border:0;border-radius:10px;background:#1769aa;color:white;font-size:15px\">اشتراک سالانه — ۹۹۰ هزار تومان</button><button id=\"karsaz-restore\" style=\"width:100%;padding:11px;margin-top:8px;border:1px solid #bbb;border-radius:10px;background:white;color:#222\">بازیابی خرید قبلی</button><button id=\"karsaz-close\" style=\"width:100%;padding:9px;margin-top:5px;border:0;background:transparent;color:#555\">بستن</button></div>';document.body.appendChild(p);document.body.appendChild(b);b.onclick=function(){p.style.display='flex'};p.onclick=function(e){if(e.target===p)p.style.display='none'};document.getElementById('karsaz-close').onclick=function(){p.style.display='none'};document.getElementById('karsaz-month').onclick=function(){AndroidBridge.subscribe('karsaz_monthly_30d')};document.getElementById('karsaz-year').onclick=function(){AndroidBridge.subscribe('karsaz_yearly_365d')};document.getElementById('karsaz-restore').onclick=function(){AndroidBridge.restoreSubscriptions()};})();";
+        webView.evaluateJavascript(script, null);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER_REQUEST && filePathCallback != null) {
@@ -141,6 +166,12 @@ public class MainActivity extends Activity {
             }
             pendingFileBytes = null;
         }
+    }
+
+    @Override protected void onDestroy() {
+        if (bazaarBilling != null) bazaarBilling.close();
+        if (webView != null) webView.destroy();
+        super.onDestroy();
     }
 
     @Override public void onBackPressed() {
