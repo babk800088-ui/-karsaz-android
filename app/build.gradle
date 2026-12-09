@@ -28,3 +28,8 @@ android {
         }
     }
 }
+
+dependencies {
+    implementation 'com.github.cafebazaar.Poolakey:poolakey:2.3.0'
+    implementation 'androidx.activity:activity:1.9.3'
+}
