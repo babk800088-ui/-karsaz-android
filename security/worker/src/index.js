@@ -1,4 +1,4 @@
-import { bazaarRoute } from "./bazaar.js";
+import { bazaarRoute, getBazaarEntitlement } from "./bazaar.js";
 const DAY=86400000,TRIAL_DAYS=7;
 const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
 function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
@@ -46,8 +46,8 @@ async function status(request,env){
  const id=new URL(request.url).searchParams.get("deviceId");if(!validDevice(id))return reply({ok:false,error:"invalid_device"},400);
  const now=Date.now(),a=await env.DB.prepare("SELECT l.id,l.status,l.expires_at FROM activations a JOIN licenses l ON l.id=a.license_id WHERE a.device_id=? AND l.status='active' LIMIT 1").bind(id).first();
  if(a&&(!a.expires_at||a.expires_at>now)){await env.DB.prepare("UPDATE activations SET last_seen=? WHERE device_id=?").bind(now,id).run();return reply({ok:true,status:"active",expiresAt:a.expires_at||null,serverTime:now})}
- const sub=await env.DB.prepare("SELECT subscription_id,expires_at,auto_renewing FROM bazaar_subscriptions WHERE device_id=? AND expires_at>? ORDER BY expires_at DESC LIMIT 1").bind(id,now).first();
- if(sub)return reply({ok:true,status:"active",source:"bazaar",subscriptionId:sub.subscription_id,expiresAt:sub.expires_at,autoRenewing:!!sub.auto_renewing,serverTime:now});
+ const sub=await getBazaarEntitlement(env,id);
+ if(sub)return reply({ok:true,status:"active",source:"bazaar",...sub,serverTime:now});
  let t=await env.DB.prepare("SELECT started_at,expires_at FROM trials WHERE device_id=?").bind(id).first();
  if(!t){
   const end=now+TRIAL_DAYS*DAY;
