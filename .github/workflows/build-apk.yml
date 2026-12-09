@@ -2,6 +2,8 @@ name: Build Karsaz APK
 
 on:
   push:
+    branches: [ main, integrate-karsaz-license ]
+  pull_request:
     branches: [ main ]
   workflow_dispatch:
 
@@ -47,6 +49,10 @@ jobs:
         run: python3 tools/upgrade_v2.py
       - name: Apply Karsaz 3.0 sales and profit reports
         run: python3 tools/upgrade_v3.py
+      - name: Apply Karsaz license gate
+        env:
+          KARSAZ_LICENSE_API_URL: https://karsaz-license-api.babak800088.workers.dev
+        run: python3 tools/upgrade_security.py
       - name: Validate upgraded app script
         run: |
           python3 - <<'PY'
@@ -66,6 +72,8 @@ jobs:
           assert 'salePaymentType' in s and 'paymentType=mode' in s
           assert 'addPayment' in s and 'balanceFor(name)' in s
           assert 'reportStockValue' in s
+          assert 'karsazLicenseGate' in s
+          assert 'karsaz-license-api.babak800088.workers.dev' in s
           print('Karsaz 3.0 reports and integrated features verified in source')
           PY
       - name: Pack updated app HTML

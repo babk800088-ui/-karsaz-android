@@ -3,11 +3,42 @@ plugins { id 'com.android.application' }
 android {
     namespace 'ir.karsaz.app'
     compileSdk 35
+
     defaultConfig {
         applicationId 'ir.karsaz.app.v30'
         minSdk 23
         targetSdk 35
-        versionCode 5
-        versionName '3.0'
+        versionCode 11
+        versionName '3.1.0'
     }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_PATH') ?: 'release-keystore.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEY_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation('com.github.cafebazaar.Poolakey:poolakey:2.3.0') {
+        // Kotlin 1.8+ folds these compatibility artifacts into kotlin-stdlib.
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+    }
+    implementation 'androidx.activity:activity:1.9.3'
+}
+
+configurations.configureEach {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
 }
