@@ -30,3 +30,9 @@ Apply the updated `schema.sql` to the existing D1 database before deploying this
 ## Important remaining client work
 
 The Android app must use the official Poolakey SDK to subscribe to the two SKUs, submit each returned `purchaseToken` to `/v1/bazaar/verify`, and call `/v1/status` on app startup. Until that client integration is built and tested on a device with Cafe Bazaar installed, paid subscriptions are not ready for production.
+
+## Android client integration
+
+The Android module uses the official Cafe Bazaar Poolakey SDK (2.3.0). The app exposes a subscription panel with monthly/yearly purchase actions and restore. Successful purchase callbacks are not trusted as proof of payment: the purchase token is sent to the Worker for REST validation. On connection, the app queries subscribed products and revalidates their tokens.
+
+Poolakey local RSA verification is disabled intentionally because the SDK recommends server-side Bazaar REST validation. The app must be distributed through Cafe Bazaar and tested on a device with Bazaar installed. A debug APK build and a real sandbox/test subscription are still required before release.
