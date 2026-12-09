@@ -1,0 +1,48 @@
+name: Build Karsaz Bazaar integration APK
+
+on:
+  push:
+    branches: [integrate-karsaz-license]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: |
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android.zip
+          mkdir -p /tmp/android-tools
+          unzip -q /tmp/android.zip -d /tmp/android-tools
+          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+          cp -R /tmp/android-tools/cmdline-tools/. "$ANDROID_HOME/cmdline-tools/latest/"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Restore and upgrade app HTML
+        run: |
+          base64 --decode app/src/main/assets/index.html.gz.b64 | gzip --decompress > app/src/main/assets/index.html
+          python3 tools/upgrade.py
+          python3 tools/upgrade_v2.py
+          python3 tools/upgrade_v3.py
+          KARSAZ_LICENSE_API_URL=https://karsaz-license-api.babak800088.workers.dev python3 tools/upgrade_security.py
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Karsaz-Bazaar-Integration-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
