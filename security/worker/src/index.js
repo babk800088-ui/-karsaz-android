@@ -1,4 +1,41 @@
 const DAY=86400000,TRIAL_DAYS=7;
+const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
+function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function tokenCipherKey(env){
+ const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.BAZAAR_CLIENT_SECRET),"HKDF",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new TextEncoder().encode("karsaz-bazaar-token-v1"),info:new TextEncoder().encode("refresh-token-encryption")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function encryptToken(env,value){
+ const key=await tokenCipherKey(env),iv=crypto.getRandomValues(new Uint8Array(12));
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(value));
+ return JSON.stringify({iv:[...iv],data:[...new Uint8Array(ciphertext)]});
+}
+async function bazaarConnect(env){
+ if(!env.BAZAAR_CLIENT_ID||!env.BAZAAR_CLIENT_SECRET)return reply({ok:false,error:"bazaar_oauth_not_configured"},503);
+ const state=randomState(),stateHash=await digest(state),now=Date.now();
+ await env.DB.prepare("INSERT INTO bazaar_oauth_state(state_hash,created_at,expires_at) VALUES(?,?,?)").bind(stateHash,now,now+10*60*1000).run();
+ const u=new URL("https://pardakht.cafebazaar.ir/devapi/v2/auth/authorize/");
+ u.searchParams.set("response_type","code");u.searchParams.set("access_type","offline");
+ u.searchParams.set("redirect_uri",BAZAAR_REDIRECT_URI);u.searchParams.set("client_id",env.BAZAAR_CLIENT_ID);
+ u.searchParams.set("scope","androidpublisher");u.searchParams.set("state",state);
+ return reply({ok:true,authorizationUrl:u.toString(),expiresInSeconds:600});
+}
+async function bazaarCallback(request,env,url){
+ const code=url.searchParams.get("code"),state=url.searchParams.get("state");
+ if(url.searchParams.has("error"))return new Response("اتصال کافه‌بازار لغو یا رد شد. می‌توانید این صفحه را ببندید.",{status:400,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+ if(!code||!state||code.length>2048||state.length>256)return new Response("درخواست بازگشت نامعتبر است.",{status:400});
+ const hash=await digest(state),now=Date.now();
+ const claimed=await env.DB.prepare("UPDATE bazaar_oauth_state SET used_at=? WHERE state_hash=? AND used_at IS NULL AND expires_at>?").bind(now,hash,now).run();
+ if((claimed.meta?.changes||0)!==1)return new Response("کد امنیتی نامعتبر یا منقضی شده است. دوباره اتصال را آغاز کنید.",{status:400,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+ const form=new URLSearchParams({grant_type:"authorization_code",code,client_id:env.BAZAAR_CLIENT_ID,client_secret:env.BAZAAR_CLIENT_SECRET,redirect_uri:BAZAAR_REDIRECT_URI});
+ const response=await fetch("https://pardakht.cafebazaar.ir/devapi/v2/auth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.access_token||!data?.refresh_token)return new Response("دریافت مجوز از کافه‌بازار موفق نبود. اتصال را دوباره انجام دهید.",{status:502,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+ const encrypted=await encryptToken(env,JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,expires_at:now+(Number(data.expires_in)||3600)*1000}));
+ await env.DB.prepare("INSERT INTO bazaar_oauth_tokens(id,encrypted_tokens,updated_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET encrypted_tokens=excluded.encrypted_tokens,updated_at=excluded.updated_at").bind(encrypted,now).run();
+ return new Response("اتصال کافه‌بازار با موفقیت برقرار شد. این صفحه را می‌توانید ببندید.",{status:200,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+}
+
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Access-Control-Max-Age":"86400"};
 function reply(data,status=200){return new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}})}
 async function digest(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
@@ -54,4 +91,6 @@ async function admin(request,env,url){
  const m=url.pathname.match(/^\/admin\/licenses\/(\d+)\/revoke$/);if(request.method==="POST"&&m){await env.DB.prepare("UPDATE licenses SET status='revoked' WHERE id=?").bind(Number(m[1])).run();return reply({ok:true,status:"revoked"})}
  return reply({ok:false,error:"not_found"},404)
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});try{if(request.method==="GET"&&u.pathname==="/v1/status")return await status(request,env);if(request.method==="POST"&&u.pathname==="/v1/activate")return await activate(request,env);if(u.pathname.startsWith("/admin/"))return await admin(request,env,u);return reply({ok:false,error:"not_found"},404)}catch(e){return reply({ok:false,error:"server_error"},500)}}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});try{if(request.method==="GET"&&u.pathname==="/v1/bazaar/connect")return await bazaarConnect(env);
+if(request.method==="GET"&&u.pathname==="/v1/bazaar/oauth/callback")return await bazaarCallback(request,env,u);
+if(request.method==="GET"&&u.pathname==="/v1/status")return await status(request,env);if(request.method==="POST"&&u.pathname==="/v1/activate")return await activate(request,env);if(u.pathname.startsWith("/admin/"))return await admin(request,env,u);return reply({ok:false,error:"not_found"},404)}catch(e){return reply({ok:false,error:"server_error"},500)}}};
