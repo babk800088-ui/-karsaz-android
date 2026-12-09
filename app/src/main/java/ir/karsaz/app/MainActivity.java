@@ -40,7 +40,7 @@ public class MainActivity extends ComponentActivity {
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
             }
             @Override public void onEntitlement(boolean active, String subscriptionId, long expiresAt) {
-                if (active) webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('karsaz-subscription-status',{detail:{active:true,product:'" + subscriptionId + "',expiresAt:" + expiresAt + "}}));", null);
+                if (active) { webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('karsaz-subscription-status',{detail:{active:true,product:'" + subscriptionId + "',expiresAt:" + expiresAt + "}}));", null); webView.postDelayed(() -> webView.reload(), 500); }
             }
         });
         WebSettings s = webView.getSettings();
