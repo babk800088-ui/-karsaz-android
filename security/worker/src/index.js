@@ -2,7 +2,7 @@ import { bazaarRoute, getBazaarEntitlement } from "./bazaar.js";
 const DAY=86400000,TRIAL_DAYS=7;
 const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
 function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function b64url(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"")}
+function b64url(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"")}
 async function stateKey(env){return crypto.subtle.importKey("raw",new TextEncoder().encode(env.BAZAAR_CLIENT_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"])}
 async function createOAuthState(env){const payload=String(Date.now())+"."+randomState(),bytes=new TextEncoder().encode(payload),key=await stateKey(env),sig=new Uint8Array(await crypto.subtle.sign("HMAC",key,bytes));return b64url(bytes)+"."+b64url(sig)}
 async function verifyOAuthState(env,state){try{if(typeof state!=="string"||state.length>512)return false;const parts=state.split(".");if(parts.length!==2)return false;const decode=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));const payload=decode(parts[0]),sig=decode(parts[1]),key=await stateKey(env);if(!await crypto.subtle.verify("HMAC",key,sig,payload))return false;const value=new TextDecoder().decode(payload),i=value.indexOf("."),issued=Number(value.slice(0,i)),nonce=value.slice(i+1),age=Date.now()-issued;return Number.isFinite(issued)&&age>=-60000&&age<=30*60*1000&&/^[a-f0-9]{64}$/.test(nonce)}catch{return false}}
