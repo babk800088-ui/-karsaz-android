@@ -2,6 +2,10 @@ import { bazaarRoute, getBazaarEntitlement } from "./bazaar.js";
 const DAY=86400000,TRIAL_DAYS=7;
 const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
 function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function b64url(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"")}
+async function stateKey(env){return crypto.subtle.importKey("raw",new TextEncoder().encode(env.BAZAAR_CLIENT_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"])}
+async function createOAuthState(env){const payload=String(Date.now())+"."+randomState(),bytes=new TextEncoder().encode(payload),key=await stateKey(env),sig=new Uint8Array(await crypto.subtle.sign("HMAC",key,bytes));return b64url(bytes)+"."+b64url(sig)}
+async function verifyOAuthState(env,state){try{if(typeof state!=="string"||state.length>512)return false;const parts=state.split(".");if(parts.length!==2)return false;const decode=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));const payload=decode(parts[0]),sig=decode(parts[1]),key=await stateKey(env);if(!await crypto.subtle.verify("HMAC",key,sig,payload))return false;const value=new TextDecoder().decode(payload),i=value.indexOf("."),issued=Number(value.slice(0,i)),nonce=value.slice(i+1),age=Date.now()-issued;return Number.isFinite(issued)&&age>=-60000&&age<=30*60*1000&&/^[a-f0-9]{64}$/.test(nonce)}catch{return false}}
 async function tokenCipherKey(env){
  const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.BAZAAR_CLIENT_SECRET),"HKDF",false,["deriveKey"]);
  return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:new TextEncoder().encode("karsaz-bazaar-token-v1"),info:new TextEncoder().encode("refresh-token-encryption")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
@@ -13,21 +17,19 @@ async function encryptToken(env,value){
 }
 async function bazaarConnect(env){
  if(!env.BAZAAR_CLIENT_ID||!env.BAZAAR_CLIENT_SECRET)return reply({ok:false,error:"bazaar_oauth_not_configured"},503);
- const state=randomState(),stateHash=await digest(state),now=Date.now();
- await env.DB.prepare("INSERT INTO bazaar_oauth_state(state_hash,created_at,expires_at) VALUES(?,?,?)").bind(stateHash,now,now+10*60*1000).run();
+ const state=await createOAuthState(env);
  const u=new URL("https://pardakht.cafebazaar.ir/devapi/v2/auth/authorize/");
  u.searchParams.set("response_type","code");u.searchParams.set("access_type","offline");
  u.searchParams.set("redirect_uri",BAZAAR_REDIRECT_URI);u.searchParams.set("client_id",env.BAZAAR_CLIENT_ID);
  u.searchParams.set("scope","androidpublisher");u.searchParams.set("state",state);
- return reply({ok:true,authorizationUrl:u.toString(),expiresInSeconds:600});
+ return reply({ok:true,authorizationUrl:u.toString(),expiresInSeconds:1800});
 }
 async function bazaarCallback(request,env,url){
  const code=url.searchParams.get("code"),state=url.searchParams.get("state");
  if(url.searchParams.has("error"))return new Response("اتصال کافه‌بازار لغو یا رد شد. می‌توانید این صفحه را ببندید.",{status:400,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
  if(!code||!state||code.length>2048||state.length>256)return new Response("درخواست بازگشت نامعتبر است.",{status:400});
- const hash=await digest(state),now=Date.now();
- const claimed=await env.DB.prepare("UPDATE bazaar_oauth_state SET used_at=? WHERE state_hash=? AND used_at IS NULL AND expires_at>?").bind(now,hash,now).run();
- if((claimed.meta?.changes||0)!==1)return new Response("کد امنیتی نامعتبر یا منقضی شده است. دوباره اتصال را آغاز کنید.",{status:400,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+ const now=Date.now();
+ if(!await verifyOAuthState(env,state))return new Response("کد امنیتی نامعتبر یا منقضی شده است. دوباره اتصال را آغاز کنید.",{status:400,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
  const form=new URLSearchParams({grant_type:"authorization_code",code,client_id:env.BAZAAR_CLIENT_ID,client_secret:env.BAZAAR_CLIENT_SECRET,redirect_uri:BAZAAR_REDIRECT_URI});
  const response=await fetch("https://pardakht.cafebazaar.ir/devapi/v2/auth/token/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:form.toString()});
  const data=await response.json().catch(()=>null);
