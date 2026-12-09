@@ -30,6 +30,10 @@ android {
 }
 
 dependencies {
-    implementation 'com.github.cafebazaar.Poolakey:poolakey:2.3.0'
+    implementation('com.github.cafebazaar.Poolakey:poolakey:2.3.0') {
+        // Kotlin 1.8+ folds these compatibility artifacts into kotlin-stdlib.
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+    }
     implementation 'androidx.activity:activity:1.9.3'
 }
