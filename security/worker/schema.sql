@@ -4,3 +4,7 @@ CREATE TABLE IF NOT EXISTS activations(id INTEGER PRIMARY KEY AUTOINCREMENT,lice
 CREATE INDEX IF NOT EXISTS idx_activations_device ON activations(device_id);
 
 CREATE TABLE IF NOT EXISTS trial_keys(id INTEGER PRIMARY KEY AUTOINCREMENT,key_hash TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,used_at INTEGER,device_id TEXT);
+
+CREATE TABLE IF NOT EXISTS bazaar_oauth_state(state_hash TEXT PRIMARY KEY,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,used_at INTEGER);
+CREATE INDEX IF NOT EXISTS idx_bazaar_oauth_state_expiry ON bazaar_oauth_state(expires_at);
+CREATE TABLE IF NOT EXISTS bazaar_oauth_tokens(id INTEGER PRIMARY KEY CHECK(id=1),encrypted_tokens TEXT NOT NULL,updated_at INTEGER NOT NULL);
