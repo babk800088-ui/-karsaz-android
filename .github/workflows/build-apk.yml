@@ -2,7 +2,7 @@ name: Build Karsaz APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, integrate-karsaz-license ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
