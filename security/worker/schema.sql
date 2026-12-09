@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS bazaar_subscriptions(
   payment_state INTEGER NOT NULL,
   auto_renewing INTEGER NOT NULL DEFAULT 0,
   order_id TEXT,
+  encrypted_purchase_token TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_bazaar_subscriptions_device ON bazaar_subscriptions(device_id,expires_at);
