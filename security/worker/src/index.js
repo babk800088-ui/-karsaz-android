@@ -2,6 +2,7 @@ import { bazaarRoute, getBazaarEntitlement } from "./bazaar.js";
 const DAY=86400000,TRIAL_DAYS=7;
 const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
 function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function stateKey(env){return crypto.subtle.importKey("raw",new TextEncoder().encode(env.BAZAAR_CLIENT_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"])}
 function toHex(bytes){return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("")}
 async function stateSignature(env,payload){const key=await stateKey(env);return toHex(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(payload))))}
 async function createOAuthState(env){const payload=String(Date.now())+"."+randomState();return payload+"."+await stateSignature(env,payload)}
