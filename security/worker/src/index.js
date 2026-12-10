@@ -3,7 +3,20 @@ const DAY=86400000,TRIAL_DAYS=7;
 const BAZAAR_REDIRECT_URI="https://karsaz-license-api.babak800088.workers.dev/v1/bazaar/oauth/callback";
 function randomState(){return [...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("")}
 async function createOAuthState(env){const state=randomState(),now=Date.now(),hash=await digest(state);await env.DB.prepare("INSERT INTO bazaar_oauth_state(state_hash,created_at,expires_at,used_at) VALUES(?,?,?,NULL)").bind(hash,now,now+30*60*1000).run();return state}
-async function consumeOAuthState(env,state){if(typeof state!=="string"||state.length!==64||!/^[a-f0-9]{64}$/i.test(state))return {ok:false,reason:"state_format_mismatch",length:typeof state==="string"?state.length:0};const hash=await digest(state.toLowerCase()),now=Date.now();const row=await env.DB.prepare("SELECT expires_at,used_at FROM bazaar_oauth_state WHERE state_hash=?").bind(hash).first();if(!row)return {ok:false,reason:"state_not_found"};if(row.used_at!==null)return {ok:false,reason:"state_already_used"};if(Number(row.expires_at)<now)return {ok:false,reason:"state_expired"};const result=await env.DB.prepare("UPDATE bazaar_oauth_state SET used_at=? WHERE state_hash=? AND used_at IS NULL AND expires_at>=?").bind(now,hash,now).run();return (result.meta?.changes||0)===1?{ok:true}:{ok:false,reason:"state_consume_race"}}
+async function consumeOAuthState(env,state){
+ if(typeof state!=="string")return {ok:false,reason:"state_format_mismatch",length:0};
+ // Bazaar may wrap the original state in an opaque callback value.
+ // Accept only one exact 64-character hex nonce; its SHA-256 must still match a live, unused D1 record.
+ const matches=[...state.matchAll(/[a-f0-9]{64}/ig)];
+ if(matches.length!==1)return {ok:false,reason:"state_format_mismatch",length:state.length,hexMatches:matches.length};
+ const nonce=matches[0][0].toLowerCase(),hash=await digest(nonce),now=Date.now();
+ const row=await env.DB.prepare("SELECT expires_at,used_at FROM bazaar_oauth_state WHERE state_hash=?").bind(hash).first();
+ if(!row)return {ok:false,reason:"state_not_found"};
+ if(row.used_at!==null)return {ok:false,reason:"state_already_used"};
+ if(Number(row.expires_at)<now)return {ok:false,reason:"state_expired"};
+ const result=await env.DB.prepare("UPDATE bazaar_oauth_state SET used_at=? WHERE state_hash=? AND used_at IS NULL AND expires_at>=?").bind(now,hash,now).run();
+ return (result.meta?.changes||0)===1?{ok:true}:{ok:false,reason:"state_consume_race"}
+}
 async function oauthSelfTest(env){if(!env.BAZAAR_CLIENT_ID)return {ok:false,stage:"configuration",reason:"client_id_missing"};if(!env.BAZAAR_CLIENT_SECRET)return {ok:false,stage:"configuration",reason:"client_secret_missing"};try{const sample=await createOAuthState(env),valid=await consumeOAuthState(env,sample);return {ok:valid.ok,stage:"d1_state_roundtrip",reason:valid.ok?"ok":valid.reason}}catch(e){return {ok:false,stage:"d1_state_roundtrip",reason:e?.name||"database_error"}}}
 async function tokenCipherKey(env){
  const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.BAZAAR_CLIENT_SECRET),"HKDF",false,["deriveKey"]);
