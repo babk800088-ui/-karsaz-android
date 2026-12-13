@@ -53,6 +53,8 @@ public class MainActivity extends ComponentActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                // Core app access is free; subscription is optional and only unlocks paid benefits.
+                view.evaluateJavascript("(function(){var g=document.getElementById('karsazLicenseGate');if(g)g.remove();var n=document.getElementById('karsazTrialNotice');if(n)n.remove();})();", null);
                 installSubscriptionPanel();
             }
         });
