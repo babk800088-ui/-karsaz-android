@@ -2,7 +2,7 @@ name: Build signed Karsaz AAB
 
 on:
   push:
-    branches: [ integrate-karsaz-license ]
+    branches: [ integrate-karsaz-license, fix-free-core-access ]
   workflow_dispatch:
 
 permissions:
